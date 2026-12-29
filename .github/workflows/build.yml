@@ -1,5 +1,8 @@
 name: APK
 on: [push, workflow_dispatch]
+env:
+  APP_NAME: "Yt Lalon"
+  APP_ID: "com.abubakkar.cyclerace"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,10 +15,20 @@ jobs:
       - run: |
           unzip -o cycle-race-app.zip
           cd cycle-race
+          node -e "const fs=require('fs'),f='capacitor.config.json',c=JSON.parse(fs.readFileSync(f));c.appName=process.env.APP_NAME;c.appId=process.env.APP_ID;fs.writeFileSync(f,JSON.stringify(c))"
           npm install
           npx cap add android
           npx cap sync
-          cd android && ./gradlew assembleDebug
+          LOGO=$(ls "$GITHUB_WORKSPACE"/logo.* | head -1)
+          cd android/app/src/main/res
+          for p in mdpi:48:108:66 hdpi:72:162:99 xhdpi:96:216:132 xxhdpi:144:324:198 xxxhdpi:192:432:264; do
+            IFS=: read d a b c <<< "$p"
+            convert "$LOGO" -resize ${a}x${a}^ -gravity center -extent ${a}x${a} mipmap-$d/ic_launcher.png
+            cp mipmap-$d/ic_launcher.png mipmap-$d/ic_launcher_round.png
+            convert "$LOGO" -resize ${c}x${c} -background none -gravity center -extent ${b}x${b} mipmap-$d/ic_launcher_foreground.png
+          done
+          cd "$GITHUB_WORKSPACE/cycle-race/android"
+          ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: cycle-race-apk
